@@ -14,6 +14,8 @@ The voice loop runs on the OpenAI Realtime API. Everything else, such as concept
 extraction, web search, document reading, deep reasoning and figure drawing,
 runs as background workers on the Responses API so the voice never waits.
 
+![Noemia screen: (A) conversation transcript, (B) itemized discussion points on the concept map, (C) related information on the shelf, (D) an opened reference in the right window](docs/noemia.png)
+
 ## Demo video
 
 [![Noemia demo video](https://img.youtube.com/vi/pYJF0-ldjwA/maxresdefault.jpg)](https://www.youtube.com/watch?v=pYJF0-ldjwA)

@@ -13,6 +13,8 @@ Noemia は、AI と声で話しながら、**その会話の概念地図がブ�
 深い推論・作図などはすべて Responses API を使う裏方として別接続で動き、音声は
 一切待たされません。
 
+![Noemia の画面: (A) 会話の記録、(B) 概念地図上の論点の箇条書き、(C) 右の棚の関連情報、(D) 右の窓に開いた参照事例](docs/noemia.png)
+
 ## デモビデオ
 
 [![Noemia デモビデオ](https://img.youtube.com/vi/pYJF0-ldjwA/maxresdefault.jpg)](https://www.youtube.com/watch?v=pYJF0-ldjwA)

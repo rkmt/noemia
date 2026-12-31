@@ -25,21 +25,16 @@ a time.
 
 ## 1. Screen layout
 
-```
-┌─ Header: Topic │ 👁 gaze │ Reasoning │ 🎤 ⏸ │ Layout │ Auto fit │ Fit view │ 0:00 │ End session ─┐
-├────────────┬──────────────┬────────────────────────────────┬──────────────┤
-│ Summary    │ Topic        │                                │ References   │
-│ (minutes)  │ • point 1    │          Concept map           │ ▶ video      │
-├────────────┤ • point 2    │     (cursor = pointing)        │ 📄 paper     │
-│ Utterances │ • point 3    │                                │ 🖼 figure    │
-│ AI / you   │              │          ┌──────────────────┐  │              │
-│            │              │          │ Right window     │  │              │
-│ Tasks ✓    │              │          │ (figure/table/   │  │              │
-│            │              │          │  video/page)     │  │              │
-├────────────┴──────────────┴──────────┴──────────────────┴──┴──────────────┤
-│ Dock ("Related"): 🧩 diagram │ 📊 table │ ● parked concept │ ● …            │
-└─────────────────────────────────────────────────────────────────────────┘
-```
+A real session (outline mode; A conversation transcript / B itemized discussion
+points / C related information on the shelf / D an opened reference in the
+right window):
+
+![Noemia screen](noemia.png)
+
+The parts of the screen and the sections of this manual that describe them
+(circled numbers are section numbers):
+
+![Screen layout](layout.svg)
 
 - The **map in the center** is the main view. Concepts appear as nodes while you
   talk and relations appear as lines. The yellow node is the **current topic**
