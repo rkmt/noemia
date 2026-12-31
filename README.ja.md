@@ -1,6 +1,6 @@
 # Noemia — 人と AI の音声対話のための共有思考空間
 
-[English](README.md) | **日本語**
+[English](README.md) | **日本語** | プロジェクトページ: <https://lab.rekimoto.org/projects/noemia/>
 
 Noemia は、AI と声で話しながら、**その会話の概念地図がブラウザ上にリアルタイムで
 育っていく**研究プロトタイプです。話題・下位トピック・問い・前提とそれらの関係が、
@@ -295,6 +295,8 @@ python3 replay_demo.py --speed 3 --no-browser                     # 台本の会
 ```
 
 ## 引用
+
+プロジェクトページ: <https://lab.rekimoto.org/projects/noemia/>
 
 研究で Noemia を使われる場合は、次を引用してください。
 

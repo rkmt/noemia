@@ -1,6 +1,6 @@
 # Noemia — a shared thought space for human–AI voice dialogue
 
-**English** | [日本語](README.ja.md)
+**English** | [日本語](README.ja.md) | Project page: <https://lab.rekimoto.org/projects/noemia/>
 
 Noemia is a research prototype that lets you talk with an AI by voice while a
 **concept map of the conversation grows on screen in real time**. Topics,
@@ -312,6 +312,8 @@ python3 replay_demo.py --speed 3 --no-browser                     # scripted con
 ```
 
 ## Citation
+
+Project page: <https://lab.rekimoto.org/projects/noemia/>
 
 If you use Noemia in your research, please cite:
 
