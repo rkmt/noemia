@@ -1,0 +1,1809 @@
+:root {
+  /* 中央（地図）の背景。body に敷かれ、左右のパネルは半透明でこの上に
+     乗るので、パネルの見えにも薄く影響する。theme.yaml の
+     colors.center_background で上書きできる。 */
+  --bg: #0f1726;
+  /* 左右パネルの背景。真っ黒ではなく少し明るいグレー（中央より浮いて
+     見える方が3ペインの区切りが読める）。theme.yaml の
+     colors.left_background / colors.right_background で上書きできる。 */
+  --panel-left-bg: rgba(42, 47, 57, 0.75);
+  --panel-right-bg: rgba(42, 47, 57, 0.75);
+  --bg-panel: rgba(20, 25, 34, 0.82);
+  --line: rgba(255, 255, 255, 0.09);
+  --fg: #e6edf3;
+  --fg-dim: #8b98a8;
+  --accent: #7cc4ff;
+  --live: #4ade80;
+  --strip-h: 78px;
+  --left-w: 250px;
+  --right-w: 200px;
+  /* 図・動画の窓（右にドック）の左端。以前は 50vw（右半分）だったが、図・表の
+     初期サイズが小さくて読めない、と報告され、窓を約 1.5 倍（左端 35vw）に
+     広げた。地図はそのぶん左 35% に収まる。theme.yaml の figure.left で変更可 */
+  --figure-left: 35vw;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  overflow: hidden;
+}
+
+/* 会話の"地形"であることが伝わるよう、背景にごく淡い等高線グリッドを敷く */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-image:
+    radial-gradient(circle at 50% 45%, rgba(124, 196, 255, 0.07), transparent 62%),
+    linear-gradient(rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
+  background-size: 100% 100%, 46px 46px, 46px 46px;
+  pointer-events: none;
+}
+
+/* ---------------- header ---------------- */
+
+#bar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 12px 20px;
+  background: linear-gradient(180deg, rgba(13, 16, 22, 0.95), rgba(13, 16, 22, 0));
+  backdrop-filter: blur(6px);
+}
+
+#topic-block { min-width: 0; flex: 1; }
+
+#topic-label {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--fg-dim);
+  text-transform: uppercase;
+}
+
+#topic {
+  margin: 2px 0 0;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: opacity 0.25s;
+}
+
+#topic.changing { opacity: 0.25; }
+
+/* 注視インジケータ。AI に伝わっていることが本人に分かるようにする */
+#gaze {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  max-width: 240px;
+  padding: 4px 10px;
+  font-size: 11px;
+  color: var(--fg-dim);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  opacity: 0.35;
+  transition: opacity 0.2s, background 0.2s, border-color 0.2s;
+}
+
+#gaze.active {
+  opacity: 1;
+  color: var(--fg);
+  background: rgba(124, 196, 255, 0.12);
+  border-color: rgba(124, 196, 255, 0.5);
+}
+
+#gaze-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+#meters { display: flex; gap: 18px; flex: none; }
+#meters[hidden] { display: none; }   /* 既定で隠す（header.meters_switch で出す） */
+
+.meter { text-align: right; }
+
+.meter-value {
+  display: block;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.meter-unit { font-size: 10px; color: var(--fg-dim); }
+
+#controls { display: flex; align-items: center; gap: 14px; flex: none; }
+
+#effort-group, #announce-group { display: flex; align-items: center; gap: 7px; }
+/* display: flex が UA の [hidden] 規則に勝ってしまうので明示する。
+   「通知」切り替えは既定で隠す（theme.yaml の header.announce_switch で出す） */
+#announce-group[hidden] { display: none; }
+/* 字幕・注視表示・黒板・入れ子のトグルも同じ扱い（header.*_switch で出す）。
+   .toggle の display 指定が UA の [hidden] に勝たないよう明示する */
+#controls label[hidden] { display: none; }
+
+.control-label { font-size: 10px; letter-spacing: 0.1em; color: var(--fg-dim); }
+
+.segmented {
+  display: flex;
+  padding: 2px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+
+.segmented button {
+  padding: 3px 11px;
+  font-family: inherit;
+  font-size: 11px;
+  color: var(--fg-dim);
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.segmented button:hover { color: var(--fg); }
+
+.segmented button.active {
+  color: #0d1016;
+  background: var(--accent);
+  font-weight: 600;
+}
+
+/* 送信したが、まだサーバから確定が返ってきていない状態 */
+.segmented button.pending {
+  color: var(--accent);
+  background: rgba(124, 196, 255, 0.18);
+  font-weight: 600;
+}
+
+/* マイク・スピーカーの選択。会話の機材の操作なので、実験条件（cond-c1）
+   でも隠さない（隠すリストに入れないこと）。 */
+#device-group { display: flex; align-items: center; gap: 4px; font-size: 12px; }
+#voice-group { display: flex; align-items: center; gap: 4px; font-size: 12px; }
+#voice-group[hidden] { display: none; }  /* display: flex が UA の [hidden] に勝たないよう明示 */
+#voice-group select {
+  background: transparent; color: var(--fg-dim); border: none;
+  font-size: 12px; max-width: 90px;
+}
+#voice-group select:hover { color: var(--fg); }
+
+#device-group select {
+  max-width: 130px;
+  padding: 3px 4px;
+  font-family: inherit;
+  font-size: 11px;
+  color: var(--fg-dim);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+/* 地図の描き方（ネットワーク / マインドマップ / 右へ展開） */
+#layout-mode {
+  padding: 3px 4px;
+  font-family: inherit;
+  font-size: 11px;
+  color: var(--fg-dim);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+#layout-mode:hover { color: var(--fg); }
+
+#device-group select:hover { color: var(--fg); }
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--fg-dim);
+  cursor: pointer;
+  user-select: none;
+}
+
+.toggle input { accent-color: var(--accent); }
+
+#refit {
+  padding: 5px 11px;
+  font-size: 11px;
+  color: var(--fg-dim);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+#refit:hover { color: var(--fg); border-color: rgba(255, 255, 255, 0.24); }
+
+#status { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--fg-dim); }
+
+/* 会議への参加のしかた（--participation text / silent）。voice では出さない。
+   画面共有で参加者が見るので「いま AI は声を出さない」が一目で分かる形に */
+#participation-badge {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: var(--fg-dim);
+  white-space: nowrap;
+}
+#participation-badge[hidden] { display: none; }
+body.part-text #participation-badge { border-color: rgba(124, 196, 255, 0.55); color: var(--accent); }
+body.part-silent #participation-badge { border-color: rgba(255, 255, 255, 0.3); }
+/* 声が無いので AI 側の波形は出番が無い（テキスト生成中は点く） */
+body.part-silent #wave-assistant { opacity: 0.35; }
+
+#status-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: #55606f;
+  transition: background 0.2s, box-shadow 0.2s;
+}
+
+#status-dot.live { background: var(--live); box-shadow: 0 0 8px rgba(74, 222, 128, 0.65); }
+
+#status-dot.busy {
+  background: var(--accent);
+  box-shadow: 0 0 9px rgba(124, 196, 255, 0.8);
+  animation: pulse 0.9s ease-in-out infinite;
+}
+
+@keyframes pulse { 50% { opacity: 0.3; } }
+
+#leave {
+  padding: 5px 12px;
+  font-family: inherit;
+  font-size: 11px;
+  color: #ffb4b4;
+  background: rgba(255, 118, 118, 0.1);
+  border: 1px solid rgba(255, 118, 118, 0.4);
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+#leave:hover { color: #fff; background: rgba(255, 118, 118, 0.28); }
+
+/* 押し間違いで会話を終わらせないよう、一度確認を挟む */
+#leave.confirm {
+  color: #0d1016;
+  background: #ff7676;
+  border-color: #ff7676;
+  font-weight: 600;
+}
+
+#leave:disabled { opacity: 0.5; cursor: default; }
+
+/* ---------------- 資料のドロップ ---------------- */
+
+.hint-sub { font-size: 11px; color: #5c6672; }
+
+#dropzone {
+  position: fixed;
+  inset: 0;
+  z-index: 28;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 10, 14, 0.8);
+  backdrop-filter: blur(6px);
+}
+
+#dropzone[hidden] { display: none; }
+
+#dropzone-card {
+  display: grid;
+  gap: 8px;
+  place-items: center;
+  padding: 44px 64px;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--accent);
+  border: 2px dashed rgba(124, 196, 255, 0.6);
+  border-radius: 16px;
+}
+
+#dropzone-card span { font-size: 11px; font-weight: 400; color: var(--fg-dim); }
+
+#doc-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--strip-h) + 18px);
+  transform: translateX(-50%);
+  z-index: 29;
+  padding: 10px 18px;
+  font-size: 12px;
+  color: var(--fg);
+  background: rgba(20, 25, 34, 0.96);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+#doc-toast[hidden] { display: none; }
+
+/* ---------------- AI 発話の字幕 ---------------- */
+
+#subtitle {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--strip-h) + 16px);
+  transform: translateX(-50%);
+  z-index: 26;
+  max-width: min(760px, 72vw);
+  padding: 8px 16px;
+  font-size: var(--sub-size, 14.5px);
+  line-height: 1.6;
+  text-align: center;
+  color: var(--sub-color, #f2f6fa);
+  background: rgba(10, 13, 18, 0.88);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+  pointer-events: none;   /* 字幕の下の帯・地図に触れるのを妨げない */
+}
+
+#subtitle[hidden] { display: none; }
+
+/* ---------------- 注視デバッグ ---------------- */
+
+#gaze-debug {
+  position: fixed;
+  left: calc(var(--left-w) + 12px);
+  bottom: calc(var(--strip-h) + 12px);
+  z-index: 27;
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px;
+  font-size: 11px;
+  font-family: ui-monospace, monospace;
+  color: var(--fg);
+  background: rgba(10, 13, 18, 0.92);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  pointer-events: none;
+}
+#gaze-debug[hidden] { display: none; }
+.gd-label {
+  display: inline-block;
+  width: 52px;
+  color: var(--fg-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* ---------------- 終了オーバーレイ ---------------- */
+
+#farewell {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 10, 14, 0.88);
+  backdrop-filter: blur(10px);
+}
+
+#farewell[hidden] { display: none; }
+
+#farewell-card {
+  width: min(560px, 86vw);
+  padding: 30px 32px;
+  background: rgba(20, 25, 34, 0.95);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  text-align: center;
+}
+
+#farewell-stage {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: var(--fg-dim);
+  text-transform: uppercase;
+}
+
+#farewell-title { margin: 12px 0 0; font-size: 22px; font-weight: 600; }
+
+#farewell-note { margin: 12px 0 0; font-size: 13px; line-height: 1.7; color: #aab6c4; }
+
+#farewell-resume {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.farewell-label {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--fg-dim);
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+#farewell-command {
+  display: block;
+  padding: 10px 12px;
+  font-size: 11.5px;
+  color: var(--accent);
+  background: rgba(0, 0, 0, 0.35);
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+/* ---------------- canvas ---------------- */
+
+/* 左右のパネルと下の帯を避ける。cytoscape は初期化時のサイズを見るので、
+   すべて固定寸法にして動的なリサイズを起こさない。 */
+#canvas {
+  position: fixed;
+  inset: 0 var(--right-w) var(--strip-h) var(--left-w);
+  transition: right 0.25s ease;
+}
+
+/* 図・動画の表示中は、グラフを左半分へ寄せる。地図と映像を同時に見るため。
+   （cy.resize() + fitView は app.js 側が呼ぶ） */
+body.figure-docked #canvas {
+  right: calc(100vw - var(--figure-left) + 8px);
+}
+
+/* ---------------- 左右パネル共通 ---------------- */
+
+#transcript-panel,
+#reference-panel {
+  position: fixed;
+  top: 0;
+  bottom: var(--strip-h);
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  backdrop-filter: blur(8px);
+}
+
+#transcript-panel { left: 0; width: var(--left-w); border-right: 1px solid var(--line); background: var(--panel-left-bg); }
+#reference-panel { right: 0; width: var(--right-w); border-left: 1px solid var(--line); background: var(--panel-right-bg); }
+
+.panel-head {
+  flex: none;
+  padding: 74px 16px 8px;   /* ヘッダ（全幅・固定）の下に確実に出す */
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--fg-dim);
+  text-transform: uppercase;
+}
+
+/* ---------------- 会話の要約（左パネル上段） ---------------- */
+
+/* 下段の見出し。ヘッダ避けの padding は最初の .panel-head だけでよい */
+.panel-head-lower {
+  padding: 10px 16px 8px;
+  border-top: 1px solid var(--line);
+}
+
+#summary {
+  flex: 0 0 34%;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 14px 10px;
+  scrollbar-width: thin;
+  font-size: var(--sum-size, 11.5px);
+  line-height: 1.55;
+  color: var(--fg);
+}
+
+#summary::-webkit-scrollbar { width: 5px; }
+#summary::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 3px; }
+
+/* 議事録の1行。行頭の点で「箇条書きの追記」であることを示す */
+.sum-line {
+  position: relative;
+  padding: 2px 0 2px 12px;
+}
+.sum-line::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.72em;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent, #7cc4ff);
+  opacity: 0.65;
+}
+
+#summary:empty::after {
+  content: "会話が進むと、ここに要約が積み上がります";
+  display: block;
+  padding: 8px 2px;
+  color: var(--fg-dim);
+  font-size: 10.5px;
+}
+
+/* ---------------- 発話の記録 ---------------- */
+
+#transcript {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  scrollbar-width: thin;
+}
+
+#transcript::-webkit-scrollbar { width: 5px; }
+#transcript::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 3px; }
+
+/* ショートメッセージ風の吹き出し。AI は左寄せ、あなたは右寄せ。
+   どちらが誰かは位置と色で分かるので、● ▲ の記号は使わない。 */
+.line {
+  display: flex;
+  font-size: var(--tr-size, 11.5px);
+  line-height: 1.5;
+}
+
+.line-agent { justify-content: flex-start; }
+.line-user { justify-content: flex-end; }
+
+.line-text {
+  max-width: 88%;
+  padding: 5px 10px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+/* 色の約束は画面全体で1つ: **白=あなた / 青=AI**（地図のリング・要点・
+   カード・波形と同じ）。以前は逆（あなた=青の吹き出し）で、そこから
+   「青=自分」と読むと注視や言及の色が反転して見えた（実際に指摘された）。 */
+.line-agent .line-text {
+  background: var(--tr-agent-bg, rgba(124, 196, 255, 0.14));
+  border: 1px solid rgba(124, 196, 255, 0.28);
+  border-bottom-left-radius: 4px;
+  color: var(--tr-agent-color, #d6e6f5);
+}
+
+.line-user .line-text {
+  background: var(--tr-user-bg, rgba(255, 255, 255, 0.10));
+  border: 1px solid rgba(255, 255, 255, 0.30);
+  border-bottom-right-radius: 4px;
+  color: var(--tr-user-color, #eef2f7);
+}
+
+/* 直近の発話だけ少し立たせる */
+.line:last-child .line-text { color: var(--fg); }
+
+#transcript:empty::after {
+  content: "まだ発話がありません";
+  font-size: 11px;
+  color: #5c6672;
+}
+
+/* ---------------- 字幕（会話履歴のすぐ右） ---------------- */
+
+#caption {
+  position: fixed;
+  left: calc(var(--left-w) + 16px);
+  top: 74px;
+  z-index: 8;
+  width: 380px;
+  max-width: calc(100vw - var(--left-w) - var(--right-w) - 48px);
+  pointer-events: none;
+}
+
+/* 見出し（いまの話題）。箇条書きの項目と同じ箱に入れる。
+ * 素のテキストで地図に浮かせていた頃は、窓を全画面にすると地図が
+ * 見出しの裏まで広がり、ノードやラベルと重なって読めなくなった。
+ * 項目には箱があるのに見出しに無い、という非対称が原因。 */
+#caption-topic {
+  display: inline-flex;   /* 中身の幅だけの箱にする */
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding: 5px 12px;
+  background: rgba(16, 20, 27, 0.86);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  backdrop-filter: blur(6px);
+}
+
+/* 話題がまだ無いあいだは、空の箱を出さない */
+#caption-topic:has(> #caption-topic-text:empty) {
+  display: none;
+}
+
+/* 箇条書きモードでは、左上の「いまの要点」を出さない。
+ * 同じ内容（見出し＝大項目、要点＝中項目）をキャンバスの木に統合したので、
+ * 二重に出すと同じものが2箇所に並ぶ。話題はヘッダにも出ている。 */
+body.mode-outline #caption {
+  display: none;
+}
+
+#caption-topic-label {
+  flex: none;
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  color: var(--fg-dim);
+  text-transform: uppercase;
+}
+
+#caption-topic-text {
+  font-size: var(--kp-title-size, 15px);
+  font-weight: 600;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+
+#caption-points {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+/* 字幕そのものは地図の上に浮いているのでクリックを透かす（#caption の
+   pointer-events: none）。ただし要点だけは指させたいので、この3つの箱に限って
+   カーソルを受ける。全面で受けると、下の地図を触れなくなる。 */
+#caption-points li {
+  pointer-events: auto;
+  position: relative;
+  padding: 6px 12px 6px 22px;
+  font-size: var(--kp-size, 12.5px);
+  line-height: 1.5;
+  color: var(--kp-color, var(--fg));
+  background: rgba(16, 20, 27, 0.86);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  backdrop-filter: blur(6px);
+  overflow-wrap: anywhere;
+  animation: point-in 0.3s ease-out;
+  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+#caption-points li::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: 13px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+@keyframes point-in {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* いま喋っている項目。
+ *
+ * 地図のリングと同じ約束（白＝ユーザー / 青＝AI）で、枠と点の色だけを変える。
+ * 大きさや位置は動かさない。箇条書きが跳ねると、どこを読んでいたか見失う。 */
+#caption-points li.speaking {
+  border-color: var(--accent);
+  background: rgba(28, 46, 66, 0.94);
+  box-shadow: 0 0 0 1px var(--accent), 0 4px 14px rgba(0, 0, 0, 0.35);
+  color: #fff;
+}
+
+#caption-points li.speaking::before {
+  transform: scale(1.6);
+  box-shadow: 0 0 8px var(--accent);
+}
+
+#caption-points li.speaking.speaking-user {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 1px #ffffff, 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+#caption-points li.speaking.speaking-user::before {
+  background: #ffffff;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.8);
+}
+
+/* ---------------- ユーザーのフォーカスと共同注視 ----------------
+   色の約束はリングと同じ: 白＝ユーザー / 青＝AI。
+   両者が同じ対象を見ているときだけ金色（共同注視）。 */
+
+#caption-points li.focus-user {
+  border-color: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.85);
+}
+
+.ref.focus-user {
+  border-color: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.chip.focus-user {
+  outline: 1.5px solid rgba(255, 255, 255, 0.75);
+  outline-offset: 1px;
+}
+
+/* 共同注視。AI の青とユーザーの白が同じ対象で重なった状態。
+   どちらか一方より強い光にする（金）。 */
+#caption-points li.focus-joint,
+.ref.focus-joint,
+.chip.focus-joint {
+  border-color: #ffd76a !important;
+  outline: 1.5px solid #ffd76a;
+  outline-offset: 1px;
+  box-shadow: 0 0 14px rgba(255, 215, 106, 0.45) !important;
+}
+
+/* ---------------- 図の表示 ----------------
+   資料から切り出した図を会話の最中に見せる窓。
+   画面いっぱいには広げない。地図と発話の記録が見えたままの方が、
+   「同じものを見ながら話している」感じが切れない。 */
+
+/* 共通黒板のデバッグ表示。中央の地図の上に重ねるが、閉じるのはトグルだけ。
+   実際に AI へ送っている instructions をそのまま出す（整形しない）。 */
+#blackboard {
+  position: fixed;
+  left: max(26%, 340px);
+  right: max(22%, 320px);
+  bottom: calc(var(--strip-h, 40px) + 12px);
+  max-height: 46vh;
+  display: flex;
+  flex-direction: column;
+  background: rgba(10, 13, 18, 0.96);
+  border: 1px solid rgba(124, 196, 255, 0.35);
+  border-radius: 10px;
+  z-index: 28;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+}
+#blackboard[hidden] { display: none; }
+#blackboard-head {
+  flex: none;
+  padding: 6px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #9fd0ff;
+  border-bottom: 1px solid rgba(124, 196, 255, 0.2);
+}
+#blackboard-stamp { float: right; font-weight: 400; color: var(--fg-dim); }
+#blackboard-text {
+  margin: 0;
+  padding: 8px 10px;
+  overflow: auto;
+  font-size: 10.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  color: #cfd8e3;
+}
+
+/* 表示窓 → カードの楔形（吹き出しの尻尾）。窓のすぐ下・操作は素通し。
+   「いま開いている映像がリストのどのカードか」を面で結ぶ。 */
+#figure-callout {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 23;   /* 図の窓(24)のすぐ下 */
+}
+#figure-callout[hidden] { display: none; }
+#figure-callout polygon {
+  fill: rgba(210, 216, 226, 0.10);
+  stroke: rgba(210, 216, 226, 0.28);
+  stroke-width: 1;
+}
+
+/* 尻尾の指す先のカード。枠を少し明るくして対応を確定させる */
+.ref.ref-showing {
+  box-shadow: 0 0 0 1.5px rgba(210, 216, 226, 0.5);
+}
+
+#figure-view {
+  /* 画面中央のオーバーレイではなく、**右半分にドック**する。
+     中央に出すと地図が隠れ、「会話の流れと映像を同時に見る」ができない。 */
+  position: fixed;
+  top: 72px;
+  bottom: calc(var(--strip-h) + 10px);
+  left: calc(var(--figure-left) + 4px);
+  right: calc(var(--right-w) + 10px);
+  z-index: 24;   /* 字幕(26)より下。字幕は読めたままにする */
+  display: grid;
+  place-items: center;
+  /* 背景は隠さない・触れなくしない。図を見ながら、後ろの地図・要点・発話も
+     読めて、カーソルで指すこともできる（クリックは図の窓以外を素通しする）。
+     ぼかしを入れていたときは、背景の話題が読めないと指摘された。 */
+  pointer-events: none;
+  background: transparent;
+  animation: figure-in 0.18s ease-out;
+}
+
+#figure-card {
+  pointer-events: auto;
+  position: relative;   /* ▶ オーバーレイの位置基準 */
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  /* ドック枠いっぱいまで使ってよい（右半分が持ち場） */
+  max-width: 100%;
+  max-height: 100%;
+  padding: 14px;
+  background: #12161d;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 14px;
+  /* 背景を暗くしない代わりに、影で「浮いている」ことを示す */
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.7), 0 4px 18px rgba(0, 0, 0, 0.5);
+  /* 中身がどれだけ大きくても card の外へは描かせない（✕ が押し出されて
+   * 画面外に出る事故の最後の砦。あふれた中身は各自の overflow: auto が捌く） */
+  overflow: hidden;
+  min-width: 0;
+}
+
+/* flex の子は既定で min-width/min-height: auto を持ち、幅の広い表・大きな
+ * Mermaid 図が card を画面外へ押し広げる（✕ ボタンが右上へ逃げて閉じられ
+ * ない、と実際に報告された）。0 に落とすことで、子は card の枠内に収まり、
+ * あふれた中身は各自の overflow: auto が内側でスクロールさせる。 */
+#figure-card > * {
+  min-width: 0;
+  min-height: 0;
+}
+
+#figure-head {
+  flex: none;   /* ✕ を含む頭は縮めない・必ず見える */
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+/* 頭の中でも同じ罠がある: 題（flex の子）は min-width:auto のままだと
+ * 長い題・幅広の図で縮めず、✕ を右へ押し出して画面外に出す
+ * （Mermaid 図で実際に報告された）。題側だけ縮める（✕ は flex:none）。 */
+#figure-head > div:first-child { min-width: 0; }
+#figure-title, #figure-note { overflow-wrap: anywhere; }
+
+#figure-title { font-size: 13px; font-weight: 700; color: var(--fg); }
+#figure-note { margin-top: 2px; font-size: 11px; color: var(--fg-dim); }
+
+#figure-actions { flex: none; display: flex; gap: 6px; align-items: flex-start; }
+
+#figure-close,
+#figure-dock {
+  flex: none;
+  padding: 2px 7px;
+  font-size: 12px;
+  color: var(--fg-dim);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  cursor: pointer;
+}
+#figure-close:hover,
+#figure-dock:hover { color: #fff; border-color: rgba(255, 255, 255, 0.3); }
+
+/* 資料プレビューのページ表示（n / N）。クリック/ホイールでページ送り */
+#figure-page {
+  flex: none;
+  align-self: center;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-dim);
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+#figure-page[hidden] { display: none; }
+
+/* 自動再生が拒否されたときの大きな再生ボタン。動画の中央に重ねる */
+#figure-play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 92px;
+  height: 92px;
+  font-size: 34px;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.72);
+  border: 3px solid #fff;
+  border-radius: 50%;
+  cursor: pointer;
+  z-index: 2;
+  box-shadow: 0 0 0 8px rgba(124, 196, 255, 0.25), 0 8px 30px rgba(0, 0, 0, 0.6);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+#figure-play:hover { background: rgba(0, 0, 0, 0.9); border-color: var(--accent); }
+#figure-play[hidden] { display: none; }
+
+/* ミュート再生の解除ボタン。目立たないと音が無いことに気付かない */
+#figure-unmute {
+  padding: 8px 16px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #0d1016;
+  background: var(--accent);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  justify-self: center;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+#figure-unmute[hidden] { display: none; }
+
+/* 埋め込み禁止の動画の案内。行き止まりにせず、外で開く道を大きく示す */
+#figure-fallback {
+  display: grid;
+  place-items: center;
+  gap: 10px;
+  width: min(44vw, 760px);
+  aspect-ratio: 16 / 9;
+  font-size: 13px;
+  color: var(--fg-dim);
+  background: #000;
+  border-radius: 8px;
+  text-align: center;
+}
+#figure-fallback[hidden] { display: none; }
+#figure-fallback a {
+  padding: 8px 18px;
+  font-size: 13px;
+  color: #0d1016;
+  background: var(--accent);
+  border-radius: 999px;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+/* 画像はクリックでリンク先（論文・元ページ）が開く */
+#figure-image { cursor: pointer; }
+
+/* 図は白地で描かれているので、背景も白にして紙のように見せる */
+#figure-image {
+  min-height: 0;
+  max-width: 100%;
+  max-height: calc(100vh - 260px);
+  object-fit: contain;
+  background: #ffffff;
+  border-radius: 8px;
+}
+/* 画像の置き台。ホイールで拡大したとき、card の overflow:hidden に切られずに
+   この中でスクロールできる（図解・表の箱と同じ流儀）。画像が hidden のとき
+   は台ごと消す（空の flex 子が gap ぶんの隙間を作らないように） */
+#figure-stage {
+  min-height: 0;
+  max-width: 100%;
+  max-height: calc(100vh - 260px);
+  overflow: auto;
+  scrollbar-width: thin;
+  display: flex;
+  justify-content: center;
+}
+#figure-stage:has(> #figure-image[hidden]) { display: none; }
+/* 拡大中は画像の上限を外す（幅は app.js が px で与える） */
+#figure-stage.zoomed { justify-content: flex-start; }
+#figure-stage.zoomed > #figure-image { max-width: none; max-height: none; }
+
+/* AI の説明図（Mermaid）。ダークテーマで描くので背景は暗いまま */
+#figure-diagram {
+  min-height: 0;
+  max-height: calc(100vh - 260px);
+  overflow: auto;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  scrollbar-width: thin;
+}
+#figure-diagram[hidden] { display: none; }
+#figure-diagram svg {
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  height: auto;
+}
+
+/* 裏の作図役の SVG 図（show_svg）。図解と同じ枠の流儀 */
+#figure-graphic {
+  min-height: 0;
+  max-height: calc(100vh - 260px);
+  overflow: auto;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  scrollbar-width: thin;
+}
+#figure-graphic[hidden] { display: none; }
+#figure-graphic img {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+}
+
+/* AI の説明の表（show_table）。図解と同じ枠の流儀 */
+#figure-table {
+  min-height: 0;
+  max-height: calc(100vh - 260px);
+  overflow: auto;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  scrollbar-width: thin;
+}
+#figure-table[hidden] { display: none; }
+#figure-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 18px;   /* 窓を広げたのに合わせて字も大きく（ホイールでさらに拡大できる） */
+  line-height: 1.6;
+}
+#figure-table th,
+#figure-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+#figure-table th {
+  color: var(--accent, #7cc4ff);
+  font-weight: 600;
+  border-bottom: 2px solid var(--accent, #7cc4ff);
+  white-space: nowrap;
+}
+#figure-table tr:last-child td { border-bottom: none; }
+
+/* display を指定した要素では hidden 属性が効かない（id セレクタが
+   ブラウザ既定の [hidden] に勝つ）。他のオーバーレイと同じく明示する。 */
+#figure-view[hidden] { display: none; }
+
+/* YouTube の再生窓。図と同じカードに収める */
+#figure-frame {
+  width: min(58vw, 1100px);
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 8px;
+  background: #000;
+}
+#figure-frame[hidden], #figure-image[hidden] { display: none; }
+
+/* 図の下の出典。読み流せる控えめさで、しかし常に見えている */
+#figure-source {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--fg-dim);
+  overflow-wrap: anywhere;
+}
+#figure-source[hidden] { display: none; }
+#figure-source a { color: var(--accent); text-decoration: none; }
+#figure-source a:hover { text-decoration: underline; }
+
+@keyframes figure-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ---------------- 参照事例 ---------------- */
+
+#references {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  scrollbar-width: thin;
+}
+
+#references::-webkit-scrollbar { width: 5px; }
+#references::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 3px; }
+
+.ref {
+  display: grid;
+  grid-template-columns: var(--ref-icon-size, 26px) 1fr;
+  gap: 8px;
+  align-items: start;
+  padding: 8px 9px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  cursor: default;
+  transition: background 0.15s, border-color 0.15s, transform 0.15s;
+}
+
+.ref:hover {
+  background: rgba(124, 196, 255, 0.12);
+  border-color: rgba(124, 196, 255, 0.6);
+  transform: translateX(-2px);
+}
+
+.ref-icon {
+  width: var(--ref-icon-size, 26px);
+  height: var(--ref-icon-size, 26px);
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 7px;
+}
+
+.ref-title { font-size: var(--ref-title-size, 11.5px); font-weight: 600; color: var(--ref-title-color, var(--fg)); overflow-wrap: anywhere; }
+
+/* 出典のあるものはリンクにする。下線は常時は出さず、狙ったときだけ見せる
+   （カード一覧が下線だらけになると、どれが要点か分からなくなる）。 */
+.ref-title a { color: inherit; text-decoration: none; }
+.ref-title a:hover { color: var(--accent); text-decoration: underline; }
+.ref-note {
+  font-size: var(--ref-note-size, 10px);
+  color: var(--ref-note-color, var(--fg-dim));
+  line-height: 1.4;
+  margin-top: 2px;
+  /* 説明文は2行まで（長い note はカードを支配してしまう。全文はホバーの
+     ツールチップで読める）。サーバ側でも REFERENCE_NOTE_MAX で切り詰める */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ref-kind { font-size: var(--ref-kind-size, 9px); color: var(--ref-kind-color, #6b7684); letter-spacing: 0.08em; }
+
+/* 出てきたときの話題ごとの見出し */
+.ref-group {
+  padding: 10px 2px 2px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--fg-dim);
+  border-top: 1px solid var(--line);
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+
+#references > .ref-group:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+
+.ref-group-past { opacity: 0.5; }
+
+/* 画像資料はサムネイルを出す */
+/* 資料から切り出した図と、画像資料のサムネイル。
+   図は縦横比がまちまちなので、切り取らずに全体を収める（contain）。
+   一部だけ見せると、どの図なのか分からなくなる。
+   絵の枠はアイコンより大きく取る（26px では何の図か分からない）。
+   列幅もそろえること。片方だけ広げると本文と重なる。 */
+.ref-media { grid-template-columns: var(--ref-thumb-size, 52px) 1fr; }
+.ref-media .ref-icon {
+  padding: 0;
+  overflow: hidden;
+  background: #ffffff;
+  width: var(--ref-thumb-size, 52px);
+  height: var(--ref-thumb-size, 52px);
+}
+.ref-media .ref-icon img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.ref-openable { cursor: zoom-in; }
+.ref-openable:hover .ref-icon { outline: 1px solid var(--accent); }
+
+/* 種類を形で見分ける: 紙もの（論文・資料・図・書籍）は角張った枠、動画は丸い枠 */
+.ref-paper { border-radius: 2px; }
+.ref-paper .ref-icon { border-radius: 2px; }
+.ref-video { border-radius: 18px; border-color: rgba(255, 130, 130, 0.35); }
+.ref-video .ref-icon { border-radius: 12px; }
+
+/* 検索・読み込みで増えたばかりのカード。しばらく光らせて「いま来たのはこれ」と示す */
+.ref-flash {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent), 0 0 14px rgba(124, 196, 255, 0.35);
+  animation: ref-flash-in 0.9s ease-out 3;
+}
+
+@keyframes ref-flash-in {
+  0%, 100% { box-shadow: 0 0 0 1px var(--accent), 0 0 14px rgba(124, 196, 255, 0.35); }
+  50% { box-shadow: 0 0 0 2px var(--accent), 0 0 22px rgba(124, 196, 255, 0.6); }
+}
+
+/* 会話から外れた事例。残すが控えめに（「さっきの事例」を指せるように） */
+.ref-past { opacity: 0.5; }
+.ref-past:hover { opacity: 1; }
+
+/* 検索で裏付けを取った事例 */
+.ref-web { border-color: rgba(124, 196, 255, 0.35); }
+
+.ref-badge {
+  display: inline-block;
+  padding: 0 5px;
+  font-size: 8px;
+  letter-spacing: 0.06em;
+  color: #0d1016;
+  background: var(--accent);
+  border-radius: 3px;
+  vertical-align: 1px;
+}
+
+#references:empty::after {
+  content: "会話が進むと事例が並びます";
+  font-size: 11px;
+  color: #5c6672;
+}
+
+/* ---------------- 周辺帯 ---------------- */
+
+#periphery {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  height: var(--strip-h);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 20px 12px;
+  background: rgba(16, 20, 27, 0.92);
+  border-top: 1px solid var(--line);
+  backdrop-filter: blur(8px);
+}
+
+#periphery-head { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+
+#periphery-title {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--fg-dim);
+  text-transform: uppercase;
+  flex: none;
+}
+
+#periphery-count { color: var(--fg); font-variant-numeric: tabular-nums; }
+
+#periphery-items {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  min-height: 26px;
+}
+
+#periphery-items::-webkit-scrollbar { height: 5px; }
+#periphery-items::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 3px; }
+
+#periphery-items:empty::after {
+  content: "いま中心にある概念だけが表示されています";
+  font-size: 11px;
+  color: #5c6672;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 4px 10px 4px 7px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.chip-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+
+.chip-label { font-size: var(--chip-size, 11px); color: #b3bfcc; }
+
+/* 帯にいるあいだに言及された概念 */
+.chip.mentioned-user,
+.chip.mentioned-agent {
+  background: rgba(255, 255, 255, 0.12);
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.chip.mentioned-user { border-color: rgba(255, 255, 255, 0.9); }
+.chip.mentioned-user .chip-label { color: var(--fg); }
+
+.chip.mentioned-agent { border-color: rgba(124, 196, 255, 0.9); }
+.chip.mentioned-agent .chip-label { color: #d6ebff; }
+
+/* 孤立して帯へ退避したピン。地図の破線リングと同じ「消えないもの」の印 */
+.chip.chip-pinned { border: 1px dashed rgba(255, 255, 255, 0.6); }
+.chip.chip-pinned .chip-label { color: var(--fg); }
+
+/* ---------------- legend ---------------- */
+
+#legends { display: flex; align-items: center; gap: 18px; }
+
+#ring-legend { display: flex; gap: 12px; flex: none; }
+
+#legend { display: flex; flex-wrap: wrap; gap: 3px 12px; justify-content: flex-end; }
+
+.legend-item { display: flex; align-items: center; gap: 5px; font-size: 10px; color: var(--fg-dim); }
+
+.legend-swatch { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+
+/* 塗りではなくリングであることが伝わるよう、中を空けたスウォッチにする */
+.ring-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+  background: transparent;
+  border: 2px solid;
+}
+
+.ring-user { border-color: #ffffff; }
+.ring-agent { border-color: var(--accent); }
+
+/* ---------------- hint ---------------- */
+
+#hint {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 5;
+  font-size: 13px;
+  color: var(--fg-dim);
+  text-align: center;
+  transition: opacity 0.6s;
+  pointer-events: none;
+}
+
+#hint.hidden { opacity: 0; }
+
+
+/* ---------------- 英語モード（--lang en） ----------------
+   :empty::after の文言は CSS が持っているので、ここで上書きする。
+   他の文字列は app.js の applyLanguage() / t() が受け持つ。 */
+html[lang="en"] #transcript:empty::after { content: "No utterances yet"; }
+html[lang="en"] #summary:empty::after { content: "A running summary will build up here"; }
+html[lang="en"] #references:empty::after { content: "Examples will appear as you talk"; }
+html[lang="en"] #periphery-items:empty::after { content: "Only concepts near the focus are shown"; }
+
+/* 進行中の発話の吹き出し。確定前だと分かるよう、すこし薄くする */
+.line-live .line-text { opacity: 0.65; }
+
+/* 聞き取り中（🎤…）のプレースホルダ。書き起こしが届くまでの
+ * 「聞こえていますよ」の合図なので、そっと明滅させる */
+.line-listening .line-text { animation: listening-pulse 1.2s ease-in-out infinite; }
+@keyframes listening-pulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.8; }
+}
+
+/* システム通知の吹き出し（左のリスト）。会話と区別できる中央寄せの控えめな形 */
+.line-notice { justify-content: center; }
+.notice-text {
+  max-width: 92%;
+  font-size: 0.86em;
+  color: var(--notice-color, #aab6c4);
+  background: var(--notice-bubble, rgba(255, 255, 255, 0.04));
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  padding: 4px 10px;
+  text-align: center;
+}
+
+/* ---------------- 評価実験の条件（--condition / paper/evaluation.md） ---------------- */
+
+/* C1: 音声＋書き起こしのみ（ChatGPT voice 相当）。
+ * 左パネルの発話の記録だけをリアルタイム表示のまま残し、あとは空白。
+ * **字幕（#subtitle）は隠さない**——字幕は AI の発話そのもの（音声の文字版）
+ * であって可視化ではなく、ミュート時の代替でもある。字幕トグルも残す。
+ * 文字サイズ等の theme.yaml の設定（CSS 変数）は条件間で共通のまま効く。 */
+body.cond-c1 #canvas,
+body.cond-c1 #caption,
+body.cond-c1 #periphery,
+body.cond-c1 #tasks,
+body.cond-c1 #reference-panel,
+body.cond-c1 #hint,
+body.cond-c1 #figure-view,
+body.cond-c1 #summary,
+body.cond-c1 #summary-head,
+body.cond-c1 #topic-block,
+body.cond-c1 #meters,
+body.cond-c1 #gaze,
+body.cond-c1 #gaze-debug,
+body.cond-c1 #effort-group,
+body.cond-c1 #announce-group,
+body.cond-c1 #refit,
+body.cond-c1 #controls label:has(#gaze-debug-toggle),
+body.cond-c1 #controls label:has(#nesting),
+body.cond-c1 #controls label:has(#autofit) {
+  display: none !important;
+}
+
+/* 要約を隠すと発話の見出しが先頭に来るので、ヘッダ避けの余白を引き継ぐ */
+body.cond-c1 #transcript-head {
+  padding-top: 74px;
+  border-top: none;
+}
+
+/* C2: 可視化を見るだけ。参照事例（関連情報の自動提示）と指さしの UI を消す。
+ * 地図・要点・要約・字幕・AI の図表はそのまま。 */
+body.cond-c2 #reference-panel,
+body.cond-c2 #gaze,
+body.cond-c2 #gaze-debug,
+body.cond-c2 #controls label:has(#gaze-debug-toggle) {
+  display: none !important;
+}
+
+/* ---------------- 音声コントロール（マイク / AI 一時停止） ---------------- */
+
+.voice-pair { display: flex; align-items: center; gap: 6px; }
+
+.voice-btn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  color: var(--fg);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.voice-btn:hover { background: rgba(255, 255, 255, 0.12); }
+
+.voice-btn svg {
+  width: 19px;
+  height: 19px;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+/* マイク: 本体は塗り、アーク・スタンドは線。スラッシュはミュート時だけ */
+#mic-btn .mic-arc { fill: none; }
+#mic-btn .slash { display: none; stroke-width: 2.2; }
+#mic-btn.muted {
+  color: #ff7676;
+  background: rgba(255, 118, 118, 0.14);
+  border-color: rgba(255, 118, 118, 0.55);
+}
+#mic-btn.muted .slash { display: block; }
+
+/* 一時停止: 通常は ⏸、一時停止中は ▶（押すと再開）で目立たせる */
+#pause-btn .icon-play { display: none; }
+#pause-btn.paused .icon-pause { display: none; }
+#pause-btn.paused .icon-play { display: block; }
+#pause-btn.paused {
+  color: #0d1016;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+/* 「いま喋っている」波形。active の間だけイコライザ風に揺れる */
+.wave {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 18px;
+  width: 18px;
+  justify-content: center;
+}
+
+.wave i {
+  width: 2.5px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--fg-dim);
+  opacity: 0.35;
+  transition: opacity 0.2s;
+}
+
+.wave.active i { opacity: 1; background: var(--live); animation: wave-bounce 0.9s ease-in-out infinite; }
+.wave-ai.active i { background: var(--accent); }
+
+.wave.active i:nth-child(1) { animation-delay: 0s; }
+.wave.active i:nth-child(2) { animation-delay: 0.18s; }
+.wave.active i:nth-child(3) { animation-delay: 0.36s; }
+.wave.active i:nth-child(4) { animation-delay: 0.54s; }
+
+@keyframes wave-bounce {
+  0%, 100% { height: 4px; }
+  50% { height: 15px; }
+}
+
+/* ---------------- 参照事例: 同じ資料の図のグループ枠 ---------------- */
+
+/* 同じ論文から切り出した複数の図をひとまとまりに見せる。枠と小さな見出し
+ * （資料の題）で「この図たちは同じ出どころ」が一瞥で分かる。 */
+.ref-doc-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 2px 0 6px;
+  padding: 8px;
+  border: 1px solid rgba(216, 201, 163, 0.35);   /* 資料色（角丸四角と同系） */
+  border-radius: 12px;
+  background: rgba(216, 201, 163, 0.05);
+}
+
+.ref-doc-group-title {
+  font-size: 9px;
+  line-height: 1.4;
+  color: var(--ref-note-color, var(--fg-dim));
+  letter-spacing: 0.04em;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* 同じ資料の図の束（カードデッキ）。見えるのは先頭の1枚で、下に重なった
+ * カードの縁を2段見せて「束」であることを示す。1枚ぶんの面積しか取らない。 */
+.ref-deck {
+  position: relative;
+  z-index: 0;              /* ::before/::after の z-index:-1 を自分の中に閉じ込める */
+  margin-bottom: 8px;      /* 下にはみ出す縁のぶん */
+}
+.ref-deck::before,
+.ref-deck::after {
+  content: "";
+  position: absolute;
+  height: 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+  z-index: -1;
+}
+.ref-deck::before { left: 4px; right: 4px; bottom: -4px; }
+.ref-deck::after { left: 8px; right: 8px; bottom: -8px; opacity: 0.7; }
+
+.ref-deck-count {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  padding: 1px 6px;
+  font-size: 9px;
+  line-height: 1.5;
+  color: var(--ref-kind-color, var(--fg-dim));
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  pointer-events: none;    /* クリック・注視はカード本体に通す */
+}
+
+/* ---------------- マイクミュート中の発話の注意 ---------------- */
+
+/* 字幕と同じ場所に赤字で出す（ミュートを忘れて喋っているときの喚起なので、
+ * 目線が向きやすい画面下・中央）。点滅で注意を引き、喋り止めば消える。 */
+#mic-alert {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--strip-h) + 16px);
+  transform: translateX(-50%);
+  z-index: 30;
+  padding: 8px 18px;
+  font-size: var(--sub-size, 14.5px);
+  font-weight: 700;
+  color: #ff6b6b;
+  background: rgba(24, 8, 8, 0.92);
+  border: 1px solid rgba(255, 107, 107, 0.65);
+  border-radius: 10px;
+  pointer-events: none;
+  animation: mic-alert-pulse 0.9s ease-in-out infinite;
+}
+
+#mic-alert[hidden] { display: none; }
+
+/* 右クリックメニュー（地図のノード・箱 → ドックへしまう） */
+#ctx-menu {
+  position: fixed;
+  z-index: 60;
+  min-width: 160px;
+  padding: 4px;
+  background: rgba(24, 29, 38, 0.97);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  font-size: 13px;
+}
+#ctx-menu[hidden] { display: none; }
+.ctx-item {
+  padding: 6px 10px;
+  border-radius: 5px;
+  color: var(--fg);
+  cursor: pointer;
+  user-select: none;
+}
+.ctx-item:hover { background: rgba(124, 196, 255, 0.16); }
+
+/* ユーザーが明示的にしまったチップ（クリックで板に戻せる） */
+.chip-dismissed { cursor: pointer; border-style: dashed; }
+
+/* ドックにしまった表示（図・表・図解・動画・ページ）のチップ。概念の
+ * チップと見分けるため、点の代わりに種別のアイコンを置き、枠を少し明るくする */
+.chip.chip-display { border-color: rgba(124, 196, 255, 0.45); background: rgba(124, 196, 255, 0.07); }
+.chip.chip-display .chip-icon { font-size: 11px; line-height: 1; flex: none; }
+.chip.chip-display .chip-label { color: #d6ebff; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+
+
+/* 全体一時停止（⌘S）。専用の表示は出さない（スナップショット撮影のため）
+ * 代わりに、CSS アニメーション（スピナー・波形・点滅）をその場で止める。
+ * transition は触らない——解除時の復帰まで消すと状態変化が飛んで見える。 */
+body.frozen *,
+body.frozen *::before,
+body.frozen *::after {
+  animation-play-state: paused !important;
+}
+
+@keyframes mic-alert-pulse {
+  50% { opacity: 0.45; }
+}
+
+/* ---------------- 裏のサブプロセス一覧（左パネル右下） ---------------- */
+
+#tasks {
+  position: fixed;
+  left: calc(var(--left-w) + 12px);
+  bottom: calc(var(--strip-h) + 12px);
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: var(--task-w, 320px);
+  font-size: var(--task-size, 11px);
+  pointer-events: none;   /* 下の地図の操作を妨げない */
+}
+
+#tasks[hidden] { display: none; }
+
+.task-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  background: rgba(10, 13, 18, 0.92);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--task-color, var(--fg));
+}
+
+.task-spin {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid rgba(124, 196, 255, 0.3);
+  border-top-color: var(--accent);
+  animation: task-spin 0.8s linear infinite;
+}
+
+@keyframes task-spin { to { transform: rotate(360deg); } }
+
+.task-mark { flex: none; font-weight: 700; }
+.task-mark.task-ok { color: var(--live); }
+.task-mark.task-fail { color: #ff7676; }
+
+.task-label { flex: none; font-weight: 600; }
+
+/* 動いているモデル名（gpt-5.4 など）。裏方のモニター用の控えめなタグ */
+.task-model {
+  flex: none;
+  font-size: 0.85em;
+  color: var(--accent);
+  opacity: 0.85;
+  border: 1px solid rgba(124, 196, 255, 0.35);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+.task-model:empty { display: none; }
+
+.task-detail {
+  color: var(--fg-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* デバッグの注視表示と場所が重なるので、そちらを一段上へ */
+#gaze-debug { bottom: calc(var(--strip-h) + 140px); }
+
+/* C1（音声＋書き起こしのみ）ではサブプロセス自体が無い */
+body.cond-c1 #tasks { display: none !important; }
+
+/* ピンされた要点（クリックでトグル）。「とくに重要な論点」の印 */
+#caption-points li { cursor: pointer; }
+
+#caption-points li.pinned {
+  border-color: rgba(245, 197, 66, 0.75);
+  background: rgba(64, 52, 18, 0.55);
+}
+
+#caption-points li.pinned::after {
+  content: "📌";
+  margin-left: 6px;
+  font-size: 0.9em;
+}
+
+/* ---------------- セッションの経過時間（ヘッダ） ---------------- */
+
+#session-clock {
+  flex: none;
+  font-size: var(--clock-size, 12px);
+  font-variant-numeric: tabular-nums;
+  color: var(--clock-color, var(--fg-dim));
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+/* カウントダウン（--countdown）が 0 になったとき。theme.yaml の色より優先。
+ * 枠の色だけでは気付かれない（実際に指摘された）ので反転表示にし、
+ * 点滅で目を引く。 */
+#session-clock.clock-expired {
+  color: #1a1a1a;
+  background: #ff7676;
+  border-color: #ff7676;
+  font-weight: 700;
+  animation: clock-expired-blink 1s step-end infinite;
+}
+
+@keyframes clock-expired-blink {
+  50% { background: #c53030; color: #ffffff; }
+}
+
+/* ------------------------------------------------------------------ */
+/* セッションの再現（リプレイ）。replay_session.py が配る画面だけに付く    */
+/* ------------------------------------------------------------------ */
+
+#replay-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  background: color-mix(in srgb, var(--panel, #141a22) 88%, transparent);
+  border: 1px solid var(--line, #2a3442);
+  border-radius: 10px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+}
+#replay-bar button {
+  font-size: 16px;
+  background: none;
+  border: 1px solid var(--line, #2a3442);
+  border-radius: 8px;
+  color: var(--fg, #dbe4ee);
+  padding: 4px 12px;
+  cursor: pointer;
+}
+#replay-bar input[type="range"] { width: 320px; }
+#replay-bar span { font-size: 12px; color: var(--fg-dim, #8fa1b3); min-width: 84px; }
+#replay-bar select {
+  background: none;
+  color: var(--fg-dim, #8fa1b3);
+  border: 1px solid var(--line, #2a3442);
+  border-radius: 6px;
+  padding: 2px 4px;
+}
+
+/* リプレイでは操作できないライブ専用のコントロールを隠す。
+ * 「人間が操作して AI が答えている」ように見せるのが目的なので、
+ * 波形・字幕・タスク表示などの**表示**はすべて残す。 */
+body.replay #effort-group,
+body.replay #mic-pair,
+body.replay #pause-pair,
+body.replay #device-group,
+body.replay #announce-group,
+body.replay #leave {
+  display: none !important;
+}

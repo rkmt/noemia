@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Session</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<header id="bar">
+  <div id="topic-block">
+    <span id="topic-label">話題</span>
+    <h1 id="topic">まだ会話が始まっていません</h1>
+  </div>
+
+  <!-- 概念/関係/更新/抽出のメーター。既定で隠す（theme.yaml の
+       header.meters_switch: true で出す） -->
+  <div id="meters" hidden>
+    <div class="meter"><span class="meter-value" id="node-count">0</span><span class="meter-unit">概念</span></div>
+    <div class="meter"><span class="meter-value" id="edge-count">0</span><span class="meter-unit">関係</span></div>
+    <div class="meter"><span class="meter-value" id="rev">0</span><span class="meter-unit">更新</span></div>
+    <div class="meter"><span class="meter-value" id="elapsed">–</span><span class="meter-unit">抽出</span></div>
+  </div>
+
+  <!-- カーソルが何を指しているかを本人にも見せる。AI に伝わっている実感が要る -->
+  <div id="gaze"><span id="gaze-eye">👁</span><span id="gaze-label"></span></div>
+
+  <div id="controls">
+    <div id="effort-group" title="音声モデル（gpt-realtime-2）の推論量。上げるほど考えるが、話し始めるまで遅くなる">
+      <span class="control-label">推論量</span>
+      <div id="effort" class="segmented">
+        <button type="button" data-effort="low">低</button>
+        <button type="button" data-effort="medium">中</button>
+        <button type="button" data-effort="high">高</button>
+      </div>
+    </div>
+    <!-- 音声コントロール（Zoom 流）。波形はそれぞれの「いま喋っている」、
+         ボタンはトグル。マイク＝自分のミュート、⏸＝AI の声の一時停止 -->
+    <div class="voice-pair" id="mic-pair">
+      <span id="user-wave" class="wave" title="あなたが話しています"><i></i><i></i><i></i><i></i></span>
+      <button id="mic-btn" class="voice-btn" title="マイクをミュート">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect class="mic-body" x="9" y="3" width="6" height="11" rx="3"/>
+          <path class="mic-arc" d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/>
+          <line x1="12" y1="18" x2="12" y2="21"/>
+          <line x1="8.5" y1="21" x2="15.5" y2="21"/>
+          <line class="slash" x1="4" y1="3.5" x2="20" y2="20.5"/>
+        </svg>
+      </button>
+    </div>
+    <div class="voice-pair" id="pause-pair">
+      <span id="ai-wave" class="wave wave-ai" title="AIが話しています"><i></i><i></i><i></i><i></i></span>
+      <button id="pause-btn" class="voice-btn" title="AIの声を一時停止（もう一度で再開）">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <g class="icon-pause"><rect x="7" y="5" width="3.4" height="14" rx="1"/><rect x="13.6" y="5" width="3.4" height="14" rx="1"/></g>
+          <g class="icon-play"><path d="M8.5 5.2v13.6L19.5 12z"/></g>
+        </svg>
+      </button>
+    </div>
+    <!-- マイク・スピーカーの選択。一覧はサーバが起動時に列挙したもの。
+         選択はサーバが持ち、control_state で全ブラウザに同期する -->
+    <div id="device-group">
+      <span title="マイク">🎤</span><select id="mic-device"></select>
+      <span title="スピーカー">🔊</span><select id="spk-device"></select>
+    </div>
+    <!-- AI の声（GPT-Live のみ。control_state の voice_options が来たら現れる。
+         切り替えはセッションの張り直しになる） -->
+    <div id="voice-group" hidden>
+      <span title="AIの声">🗣</span><select id="voice-select" title="AIの声（切り替えると接続を張り直します）"></select>
+    </div>
+    <!-- 既定では隠す（通知はチャイムのまま）。theme.yaml の header.announce_switch: true で出す -->
+    <div id="announce-group" hidden title="検索や読み込みの完了の知らせ方。どれでも吹き出しとカードの光は出る">
+      <span class="control-label">通知</span>
+      <div id="announce" class="segmented">
+        <button type="button" data-announce="voice">声</button>
+        <button type="button" data-announce="chime" class="active">チャイム</button>
+        <button type="button" data-announce="none">なし</button>
+      </div>
+    </div>
+    <!-- 以下4つは既定で隠す（機能は生きたまま。字幕は既定オンのまま出る）。
+         theme.yaml の header.subtitle_switch / gaze_switch / blackboard_switch /
+         nesting_switch: true で表示 -->
+    <label class="toggle" hidden title="AI の発話を画面の下に字幕で出す"><input type="checkbox" id="caption-toggle"> 字幕</label>
+    <label class="toggle" hidden title="カーソルが乗っているものと、AI へ送った注視を常に表示する（デバッグ）"><input type="checkbox" id="gaze-debug-toggle"> 注視表示</label>
+    <label class="toggle" hidden title="AI へ実際に送っている instructions（共通黒板）をそのまま表示する（デバッグ）"><input type="checkbox" id="blackboard-toggle"> 黒板</label>
+    <label class="toggle" hidden title="包含関係を、親の枠の中に子を入れる形で描く"><input type="checkbox" id="nesting"> 入れ子</label>
+    <!-- 地図の描き方。ネットワーク（力学）/ マインドマップ（左右）/ 右へ展開（黒板の箇条書き型・複数ルート） -->
+    <select id="layout-mode" title="地図の描き方">
+      <option value="network">ネットワーク</option>
+      <option value="mindmap">マインドマップ</option>
+      <option value="right">右へ展開</option>
+      <option value="cluster">クラスタ</option>
+      <!-- 箇条書き: 大項目→中項目（→小項目）の木だけを字下げして並べる。
+           左上の「いまの要点」はこのモードでは出さない（統合したので） -->
+      <option value="outline">箇条書き</option>
+    </select>
+    <label class="toggle"><input type="checkbox" id="autofit" checked> 自動フィット</label>
+    <button id="refit" type="button">全体表示</button>
+    <div id="session-clock" title="セッションの経過時間">0:00</div>
+    <div id="participation-badge" hidden title="会議への参加のしかた（--participation）"></div>
+    <div id="status"><span id="status-dot"></span><span id="status-text">接続中…</span></div>
+    <button id="leave" type="button">セッションを終了</button>
+  </div>
+</header>
+
+<main id="canvas"></main>
+
+<!-- 左: 上段は会話の要約（追記されていく議事録）、下段は発話の記録。
+     それぞれ独立にスクロールできる -->
+<aside id="transcript-panel">
+  <div class="panel-head" id="summary-head">要約</div>
+  <div id="summary"></div>
+  <div class="panel-head panel-head-lower" id="transcript-head">発話</div>
+  <div id="transcript"></div>
+</aside>
+
+<!--
+  右: 参照事例。アイコンで並べることで、ユーザーが「この事例」と
+  口に出して指せるようにする（カーソルを乗せると AI に伝わる）。
+-->
+<aside id="reference-panel">
+  <div class="panel-head">参照事例 <span id="reference-count">0</span></div>
+  <div id="references"></div>
+</aside>
+
+<!--
+  いまの話題と、その要点。会話履歴のすぐ右に置く。
+  発話そのものではなく、抽出が捉えた論点を箇条書きで出す。
+-->
+<div id="caption">
+  <div id="caption-topic"><span id="caption-topic-label">話題</span><span id="caption-topic-text"></span></div>
+  <ul id="caption-points"></ul>
+</div>
+
+<div id="hint">会話を始めると、ここに概念の地形が育ちます。<br><span class="hint-sub">資料や図はこの画面にドロップ、文章や URL は貼り付け（⌘V）で読み込まれます。</span></div>
+
+<!-- 資料のドロップ受け。画面のどこに落としても受ける -->
+<div id="dropzone" hidden><div id="dropzone-card">資料をここに落とす<span>PDF / テキスト / Markdown / HTML / 画像 / リンク / 選択した文章（文章・URL・画像は貼り付けでも可）</span></div></div>
+<div id="doc-toast" hidden></div>
+
+<!-- 裏で走っているサブプロセスの一覧（検索・資料の読み込み・執筆…）。
+     「裏で調べている間に」と頼んだ後の進行が見える -->
+<div id="tasks" hidden></div>
+
+<!-- 注視のデバッグ表示。カーソル直下の解決結果と、AI へ送った注視を並べる -->
+<div id="gaze-debug" hidden>
+  <div><span class="gd-label">cursor</span><span id="gd-cursor">—</span></div>
+  <div><span class="gd-label">AI</span><span id="gd-sent">—</span></div>
+</div>
+
+<!-- AI 発話の字幕。SpeechPacer が再生位置に合わせて配った書き起こしなので、
+     声と同じテンポで進む（ミュート中は音の代わりになる） -->
+<div id="subtitle" hidden></div>
+
+<!-- マイクミュート中に喋ったときの注意。検知はサーバ側（ローカルの振幅） -->
+<div id="mic-alert" hidden>🎤 Mic is muted</div>
+
+<!-- 資料から切り出した図の表示。AI が show_figure を呼んだときと、
+     参照カードを押したときに出る。話しながら同じものを見るための窓 -->
+<!-- 表示窓とカードの対応を示す楔形（吹き出しの尻尾）。app.js が座標を引く -->
+<svg id="figure-callout" hidden aria-hidden="true"><polygon points=""></polygon></svg>
+
+<!-- 共通黒板（AI へ送っている instructions）のデバッグ表示。ヘッダの「黒板」でトグル -->
+<div id="blackboard" hidden>
+  <div id="blackboard-head">共通黒板（AI へ送信中の instructions）<span id="blackboard-stamp"></span></div>
+  <pre id="blackboard-text"></pre>
+</div>
+<div id="figure-view" hidden>
+  <div id="figure-card">
+    <div id="figure-head">
+      <div>
+        <div id="figure-title"></div>
+        <div id="figure-note"></div>
+      </div>
+      <div id="figure-actions">
+        <!-- ⇣: 捨てずに下のドックへしまう（チップから戻せる）。✕ は捨てる -->
+        <button id="figure-dock" title="下のドックへしまう（後で戻せる）">⇣</button>
+        <button id="figure-close" title="閉じる（Esc）">✕</button>
+      </div>
+    </div>
+    <div id="figure-stage"><img id="figure-image" alt=""></div>
+    <!-- 資料プレビューのページ表示（クリック/ホイールでページ送り） -->
+    <div id="figure-page" hidden></div>
+    <!-- AI が説明のために描く図（Mermaid）。論文の図・動画と同じ窓を使うが、
+         こちらは外部資料ではなく AI 自身の説明図（show_diagram） -->
+    <div id="figure-diagram" hidden></div>
+    <!-- AI が説明のために作る表（show_table）。同じ窓の使い回し -->
+    <div id="figure-table" hidden></div>
+    <!-- 裏の作図役が描く SVG の図（draw_graphic / show_svg）。同じ窓の使い回し。
+         描画は <img> の data URI（スクリプトは実行されない） -->
+    <div id="figure-graphic" hidden></div>
+    <!-- YouTube の再生。図と同じ窓を使い回す（同時に開くのはどちらか一方） -->
+    <iframe id="figure-frame" hidden
+            allow="autoplay; encrypted-media; picture-in-picture"
+            allowfullscreen></iframe>
+    <!-- AI 起動の再生はブラウザの自動再生制限でミュートから始まる。
+         このボタン（クリック＝ジェスチャ）で音を出す -->
+    <button id="figure-unmute" hidden>🔊 音を出す</button>
+    <!-- 自動再生がブラウザに拒否されたとき、動画の上に出す大きな再生ボタン。
+         クリック（＝ジェスチャ）でカードクリックと同じ経路の音付き再生になる -->
+    <button id="figure-play" hidden>▶</button>
+    <!-- 埋め込み再生が禁止された動画のとき、iframe の代わりに出す案内 -->
+    <div id="figure-fallback" hidden></div>
+    <!-- 出典。図なら書誌（著者・題・学会・年・ページ）、動画・ページなら元の URL -->
+    <div id="figure-source" hidden></div>
+  </div>
+</div>
+
+<!-- 終了時のオーバーレイ。まとめの生成と保存先の案内を出す -->
+<div id="farewell" hidden>
+  <div id="farewell-card">
+    <div id="farewell-stage">まとめを作成しています…</div>
+    <h2 id="farewell-title"></h2>
+    <p id="farewell-note">書き起こしと要約を保存しています。AI が締めくくりを話しています。</p>
+    <div id="farewell-resume" hidden>
+      <div class="farewell-label">次回、この続きから</div>
+      <code id="farewell-command"></code>
+    </div>
+  </div>
+</div>
+
+<!--
+  周辺帯。いま話している近傍だけを中心のグラフに残し、
+  「関連はするが今の話に直接効いていない」概念はここへ退避する。
+-->
+<footer id="periphery">
+  <div id="periphery-head">
+    <span id="periphery-title">関連 <span id="periphery-count">0</span></span>
+    <div id="legends">
+      <!-- リングの色は「誰が言及したか」。塗りの色は概念の種類。意味が違うので分けて示す -->
+      <div id="ring-legend">
+        <span class="legend-item"><span class="ring-swatch ring-user"></span>あなたが言及</span>
+        <span class="legend-item"><span class="ring-swatch ring-agent"></span>AI が言及</span>
+      </div>
+      <div id="legend">
+        <!-- 凡例は app.js が TYPE_STYLE から生成する（色定義の二重管理を避けるため） -->
+      </div>
+    </div>
+  </div>
+  <div id="periphery-items"></div>
+</footer>
+
+<script src="/static/vendor/cytoscape.min.js"></script>
+<!-- fcose は入れ子（compound）を正しく扱える唯一の選択肢。
+     内蔵の cose は子を親の外へ散らし、枠が極端に広がる。 -->
+<script src="/static/vendor/layout-base.js"></script>
+<script src="/static/vendor/cose-base.js"></script>
+<script src="/static/vendor/cytoscape-fcose.js"></script>
+<!-- AI の説明図（show_diagram）の描画。同梱なのでオフラインでも動く -->
+<script src="/static/vendor/mermaid.min.js"></script>
+<script src="/static/webrtc_audio.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

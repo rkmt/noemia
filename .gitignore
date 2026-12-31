@@ -1,0 +1,29 @@
+# --- secrets ---
+.env
+.env.*
+!.env.example
+
+# --- runtime output ---
+sessions/
+__pycache__/
+*.pyc
+.DS_Store
+*.log
+
+# --- not needed to run noemia.py (kept out of the public repository) ---
+# development notes, architecture docs, Claude Code workspace
+CLAUDE.md
+ARCHITECTURE.md
+.claude/
+# experiments, spikes, old configs
+experiments/
+live-spike.sh
+old_prompt/
+theme2610.yaml
+Orbital2Monitor/
+# paper, slides, evaluation materials
+paper/
+pat/
+*.pptx
+*.aux
+*.synctex.gz

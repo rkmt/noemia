@@ -1,0 +1,131 @@
+# Noemia theme and startup settings.
+#
+# Only the keys written here override the built-in defaults; delete or comment
+# out a line to fall back to the default. Screen settings take effect the next
+# time the browser page is reloaded; "session", "models" and "voices" take
+# effect when the agent is restarted.
+#
+# Precedence: command-line flags > this file > environment variables > defaults.
+# The API key can NOT be written here: set the environment variable OPENAI_API_KEY.
+# Where a value differs from the code default, the default is noted in parentheses.
+
+session:                        # startup settings (restart to apply)
+  frontend: "realtime"          # voice frontend: realtime (default) | live | webrtc   (--frontend / NOEMIA_FRONTEND)
+  model: "gpt-realtime-2.1"     # voice model for --frontend realtime (default gpt-realtime-2)   (--model / OPENAI_REALTIME_MODEL)
+  reasoning_effort: "high"      # none | minimal | low | medium | high | xhigh (default low)   (--reasoning-effort)
+  # lang: "ja"                  # ja | en   (--lang / THOUGHTSPACE_LANG)
+  announce_mode: "none"         # sound when a background task finishes: voice | chime (default) | none   (--announce-mode / ANNOUNCE_MODE)
+  diagram_style: "svg"          # preferred explanatory diagram: mermaid (default, instant show_diagram) | svg (draw_graphic by the background artist)   (--diagram-style / DIAGRAM_STYLE)
+  # participation: "voice"      # how the AI joins a meeting: voice (default) | text (text only, no speech) | silent (never speaks, only organizes the screen)   (--participation / NOEMIA_PARTICIPATION; text/silent need the realtime frontend)
+  # speech_eagerness: "low"     # GPT-Live only: how quickly it starts replying: low (default, waits until you finish) | medium | high   (--speech-eagerness)
+  silence_prompt_sec: 5         # if both sides stay silent this many seconds, the AI briefly continues the conversation (default 12; 0 disables)   (--silence-prompt-sec / SILENCE_PROMPT_SEC)
+
+models:                         # background models (restart to apply; the API key cannot go here)
+  extract: "gpt-5.5"            # concept extraction (default gpt-5.4-mini)   (--extract-model / THOUGHTSPACE_MODEL)
+  document: "gpt-5.4-mini"      # document digests and re-reading (default gpt-5.4-mini)   (--document-model / DOCUMENT_MODEL)
+  summary: "gpt-5.4-mini"       # end-of-session summary (default gpt-5.4-mini)   (--summary-model / SUMMARY_MODEL)
+  # search: "gpt-5.4-mini"      # web search   (--search-model / SEARCH_MODEL)
+  # write: "gpt-5.4"            # save_document, writes files (default gpt-5.4)   (--write-model / WRITE_MODEL)
+  reasoner: "gpt-5.5"           # consult_expert, deep reasoning in the background (default gpt-5.4)   (--reasoner-model / REASONER_MODEL)
+  live: "gpt-live-1.2"          # GPT-Live voice model for --frontend live / webrtc (default gpt-live-1)   (--live-model / NOEMIA_LIVE_MODEL)
+  shadow: "gpt-5.5"             # shadow thinking layer: thinks deeply about each user utterance with the screen state (default gpt-5.4)   (--shadow-model / SHADOW_MODEL)
+  # insight: "gpt-5.4"          # deep extraction: every few minutes digs out underlying issues (default gpt-5.4)   (--insight-model / INSIGHT_MODEL)
+  artist: "gpt-6-astra"         # draw_graphic, draws SVG explanatory figures (default gpt-5.4; a stronger model gives better figures)   (--artist-model / ARTIST_MODEL)
+
+voices:                         # voices (restart to apply)
+  live: "shida"                 # GPT-Live voice for --frontend live / webrtc (default marin; overrides --live-voice)
+  #                             #   marin | cedar | alloy | ash | ballad | coral | echo | sage | shimmer | verse
+  #                             #   Japanese voices (gpt-live-1.1+): harema (female) | shida (male)
+  #                             #   A misspelled voice name fails with "Voice session access denied."
+  #                             #   During a session the voice can also be switched from the 🗣 menu in the header (live only).
+  agent: "cedar"                # voice of the AI for --frontend realtime (Realtime API voice name; overrides --voice). cedar = male, marin = female
+  # announcer: "shimmer"        # voice for system announcements such as "a video was found" (default: a female voice)
+
+header:                         # header (menu bar) switches. All hidden by default; set true to show
+  # announce_switch: true       # "Notify" toggle (the sound mode itself is session.announce_mode)
+  # subtitle_switch: true       # "Subtitles" toggle (subtitles themselves are on by default)
+  # gaze_switch: true           # "Gaze" debug display
+  # blackboard_switch: true     # "Blackboard" debug display (the instructions sent to the AI)
+  # nesting_switch: true        # "Nesting" toggle
+  # meters_switch: true         # concept / relation / update / extraction meters
+
+colors:
+  # accent: "#7cc4ff"           # accent (AI mention ring, links, buttons)
+  # background: "#0f1726"       # whole-page background
+  foreground: "#FFFFFF"         # base text color (default #e6edf3)
+  # --- backgrounds of the three panes (style.css defaults when unset) ---
+  center_background: "rgba(42, 67, 77, 0.75)"   # center (map); alias of background
+  left_background: "rgba(42, 47, 57, 0.75)"     # left pane (utterances, summary)
+  right_background: "rgba(42, 47, 57, 0.75)"    # right pane (references)
+
+key_points:                     # "Key points" bullet list (second column)
+  font_size: 24                 # px (default 12.5)
+  title_size: 28                # px, heading / current topic (default 15)
+  # color: "#e6edf3"
+
+transcript:                     # utterances in the left pane (chat-style bubbles)
+  font_size: 14                 # px (default 11.5)
+  width: 300                    # px, width of the whole left column (default 250)
+  agent_bubble: "rgba(50, 50, 100)"   # AI bubble background (blue = AI, by convention)
+  agent_color: "rgba(255, 255, 255)"  # AI text color
+  user_bubble: "#bf004f"              # your bubble background
+  user_color: "rgba(255, 255, 255)"   # your text color
+
+subtitle:                       # subtitles at the bottom of the screen
+  font_size: 14                 # px (default 14.5)
+  # color: "#f2f6fa"
+
+figure:                         # the right-hand window for figures, videos, diagrams and tables
+  left: 50                      # left edge of the window in vw (default 35). Smaller = wider window, narrower map
+
+references:                     # reference cards on the right
+  title_size: 20                # px, title (default 11.5)
+  note_size: 16                 # px, note (default 10.5)
+  kind_size: 16                 # px, kind label such as video / paper (default 9)
+  icon_size: 24                 # px, emoji icon box (default 26)
+  thumb_size: 96                # px, thumbnail box for figures and videos (default 52)
+  width: 400                    # px, width of the whole right column (default 200)
+  # title_color: "#eef2f7"      # title color (default: --fg)
+  note_color: "#9af2f7"         # note / document-group heading color (default: --fg-dim)
+  # kind_color: "#6b7684"       # kind label color
+
+outline:                        # outline (bullet) layout mode
+  # wrap: 24                    # wrap width in characters for headings and rows (default 24)
+  box_background: "#b0aaff"     # group box background (default #ffffff)
+  box_background_opacity: 0.2   # 0–1 (default 0.05)
+  box_border: "#88aaff"         # group box border color (default rgba(255,255,255,0.14))
+  box_border_opacity: 0.6       # 0–1
+  box_border_width: 1           # px
+
+tasks:                          # background task list at the bottom right of the left pane
+  font_size: 14                 # px (default 11)
+  # width: 320                  # px, max width of the list
+  color: "rgb(255, 100, 255)"   # text color (default #f6edf3)
+
+periphery:                      # the "related" dock at the bottom (chips of docked nodes and displays)
+  font_size: 18                 # px (default 11)
+
+summary:                        # "Summary" at the top of the left pane
+  font_size: 18                 # px (default 11.5)
+
+clock:                          # elapsed-time clock at the top right of the header
+  font_size: 24                 # px (default 12)
+  color: "rgb(255, 120, 255)"   # text color (default --fg-dim)
+
+graph:                          # the concept map in the center
+  animation_scale: 3            # speed of layout animations: 1 = default, 2 = twice as slow, 0.5 = snappy
+  central_max: 8                # network mode only: max nodes shown in the center at once (display only; default 12)
+  board_max: 8                  # whiteboard modes (mind map, rightward, clusters, outline): soft cap on nodes shown (default 20; 0 = unlimited)
+  # periphery_max: 24           # max chips in the bottom dock
+  label_size: 18                # node label font size in px (default 11)
+  # node_colors:                # fill color per node type
+  #   topic: "#f5c542"
+  #   document: "#d8c9a3"
+  #   subtopic: "#7cc4ff"
+  #   concept: "#8be0c0"
+  #   idea: "#a3e635"
+  #   question: "#ff9ecb"
+  #   assumption: "#c3a6ff"
+  #   uncertainty: "#ffab6b"
+  #   disagreement: "#ff7676"
+  #   term: "#9aa5b1"
