@@ -59,10 +59,26 @@ runs as background workers on the Responses API so the voice never waits.
 - An **OpenAI API key on a paid account with credit**. The Realtime API is not
   available on the free tier (you will see a WebSocket close code 1013 /
   `insufficient_quota`).
-- A browser (Chrome or Safari). No Node.js or build step: the UI is static and
+- A browser: **Google Chrome is recommended** (the development and testing
+  environment is macOS + Chrome). No Node.js or build step: the UI is static and
   the JavaScript libraries are bundled under `web/vendor/`.
 - Optional, for reading PDF documents: **poppler** (`pdftotext` and
   `pdftoppm`). Without it PDFs cannot be read; everything else still works.
+
+### Platform and browser notes
+
+| Item | Status |
+|---|---|
+| macOS + Chrome | The tested configuration. Everything described in this README and the manual works here |
+| Safari / Firefox / Edge | The UI should work (recent versions: the CSS uses `:has()` and `backdrop-filter`), but it is not routinely tested. Video autoplay rules differ between browsers |
+| Linux | The core loop (Python audio via PortAudio, Realtime API, browser UI) should work but is untested. Word-document import (`textutil`) and posting to Zoom chat (`osascript`) are macOS-only |
+| Windows | Untested. No Windows-specific code paths exist, but PortAudio device handling and the headless-Chrome lookup have not been verified |
+| Screenshots of web pages and of the UI (`look_at_screen`, previews of non-embeddable pages) | Need **Google Chrome or Chromium installed** on the machine running `noemia.py` (looked up on `PATH` and at `/Applications/Google Chrome.app`). Without it these features are skipped; nothing else breaks |
+| `--frontend webrtc` | Audio runs in the browser via WebRTC, so the page must be opened in a browser that supports `getUserMedia` (Chrome recommended) and from a **secure context**: `http://127.0.0.1:8765` / `localhost` is fine, but opening it over plain HTTP from another machine will be refused by the browser |
+| Microphone permission | macOS asks once for microphone access for the terminal app (Terminal, iTerm, VS Code…) running `noemia.py`. With `--frontend webrtc` the browser asks instead |
+| Screen size | Designed for a laptop or external display of about 1,400 px width or more with the window maximized. On narrow windows the left pane, map and shelf become cramped; there is no mobile layout |
+| Audio devices | Internal microphone + speakers cause the AI to hear itself; use headphones, or `--echo-cancel half` / `aec`. Device lists are read once at start-up, so plug in headsets before launching |
+| Network | Outbound HTTPS/WSS to `api.openai.com` only. The UI server listens on `127.0.0.1` by default; `--ui-host 0.0.0.0` exposes it on the LAN without authentication, so do that only on a trusted network |
 
 ## Installation
 

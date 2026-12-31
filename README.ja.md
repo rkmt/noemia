@@ -53,10 +53,26 @@ Noemia は、AI と声で話しながら、**その会話の概念地図がブ�
 - **Python 3.10 以上**（3.13 で開発）。
 - **クレジット残高のある有料アカウントの OpenAI API キー**。Realtime API は無料枠では
   使えません（WebSocket が 1013 / `insufficient_quota` で切断されます）。
-- ブラウザ（Chrome / Safari）。Node.js もビルドも不要です。UI は静的ファイルで、
-  JavaScript ライブラリは `web/vendor/` に同梱してあります。
+- ブラウザ: **Google Chrome を推奨**します（開発・動作確認は macOS + Chrome）。
+  Node.js もビルドも不要です。UI は静的ファイルで、JavaScript ライブラリは
+  `web/vendor/` に同梱してあります。
 - 任意: PDF 資料を読むための **poppler**（`pdftotext` と `pdftoppm`）。無いと PDF が
   読めないだけで、他は動きます。
+
+### 稼働環境とブラウザについての注意
+
+| 項目 | 状況 |
+|---|---|
+| macOS + Chrome | 動作確認済みの構成。この README とマニュアルに書いてあることはすべてこの構成で動きます |
+| Safari / Firefox / Edge | UI は動くはずです（新しめのバージョンが必要。CSS に `:has()` と `backdrop-filter` を使っています）が、日常的には確認していません。動画の自動再生の規則はブラウザごとに異なります |
+| Linux | 本体（PortAudio による Python 側の音声・Realtime API・ブラウザ UI）は動くはずですが未確認です。Word 文書の読み込み（`textutil`）と Zoom チャットへの投稿（`osascript`）は macOS 専用です |
+| Windows | 未確認です。Windows 固有のコードはありませんが、PortAudio のデバイス扱いとヘッドレス Chrome の探索は検証していません |
+| ウェブページ・画面の撮影（`look_at_screen`、埋め込み不可のページのプレビュー） | `noemia.py` を動かすマシンに **Google Chrome または Chromium** が必要です（`PATH` と `/Applications/Google Chrome.app` を探します）。無ければこの機能だけが省かれ、他は壊れません |
+| `--frontend webrtc` | 音声がブラウザ側の WebRTC で動くため、`getUserMedia` の使えるブラウザ（Chrome 推奨）で、かつ**セキュアコンテキスト**から開く必要があります。`http://127.0.0.1:8765` / `localhost` は可。別のマシンから素の HTTP で開くとブラウザに拒否されます |
+| マイクの許可 | macOS では、`noemia.py` を動かしているターミナルアプリ（Terminal・iTerm・VS Code など）に対してマイクの使用許可を一度求められます。`--frontend webrtc` ではブラウザ側が求めます |
+| 画面の大きさ | 横 1,400 px 程度以上のノート PC・外部ディスプレイで、ウィンドウを最大化して使う前提です。狭いウィンドウでは左パネル・地図・棚が窮屈になります。モバイル向けのレイアウトはありません |
+| 音声デバイス | 内蔵マイク＋スピーカーだと AI が自分の声を拾います。ヘッドホンを使うか、`--echo-cancel half` / `aec` を指定してください。デバイス一覧は起動時に一度だけ読むので、ヘッドセットは起動前に繋いでおいてください |
+| ネットワーク | 外向きは `api.openai.com` への HTTPS / WSS だけです。UI サーバは既定で `127.0.0.1` だけで待ち受けます。`--ui-host 0.0.0.0` にすると認証なしで LAN に公開されるので、信頼できるネットワークだけで使ってください |
 
 ## インストール
 
