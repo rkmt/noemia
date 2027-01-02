@@ -330,6 +330,8 @@ python3 replay_demo.py --speed 3 --no-browser                     # 台本の会
 }
 ```
 
+プレプリント: <https://arxiv.org/abs/2612.49550>
+
 ## ライセンス
 
 [LICENSE](LICENSE) を参照してください。

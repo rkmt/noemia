@@ -347,6 +347,8 @@ If you use Noemia in your research, please cite:
 }
 ```
 
+Preprint: <https://arxiv.org/abs/2612.49550>
+
 ## License
 
 See [LICENSE](LICENSE).
